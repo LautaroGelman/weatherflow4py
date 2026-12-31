@@ -1,3 +1,4 @@
+import copy
 import json
 from typing import Any, Self
 
@@ -117,6 +118,38 @@ async def test_api_calls(
         data: WeatherFlowDataREST = await api.get_all_data(get_device_observations=True)
 
         assert data[24432].station.station_id == 24432
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("get_device_observations", [False, True])
+async def test_get_all_data_station_without_tempest(
+    rest_betterforecast_1,
+    rest_stations_json,
+    rest_station_observation2,
+    get_device_observations,
+):
+    stations = copy.deepcopy(rest_stations_json)
+    for station in stations["stations"]:
+        station["devices"] = [d for d in station["devices"] if d["device_type"] == "HB"]
+        assert station["devices"]
+
+    session = FakeSession()
+    base_url = "https://swd.weatherflow.com/swd/rest"
+    session.add(f"{base_url}/stations?token=mock_token", stations)
+    session.add(
+        f"{base_url}/better_forecast?station_id=24432&token=mock_token",
+        rest_betterforecast_1,
+    )
+    session.add(
+        f"{base_url}/observations/station/24432?token=mock_token",
+        rest_station_observation2,
+    )
+
+    async with WeatherFlowRestAPI("mock_token", session=session) as api:
+        data = await api.get_all_data(get_device_observations=get_device_observations)
+
+    assert data[24432].weather is not None
+    assert data[24432].device_observations is None
 
 
 @pytest.mark.asyncio

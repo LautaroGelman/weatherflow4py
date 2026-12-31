@@ -163,12 +163,11 @@ class WeatherFlowRestAPI:
         ret: dict[int, WeatherFlowDataREST] = {}
         station_response = await self.async_get_stations()
         for station in station_response.stations:
-            device_id = station.outdoor_devices[0].device_id
-
             device_observations = None
-            if get_device_observations:
+            # A station may have no Tempest, such as one with only a hub
+            if get_device_observations and station.outdoor_devices:
                 device_observations = await self.async_get_device_observations(
-                    device_id=device_id
+                    device_id=station.outdoor_devices[0].device_id
                 )
 
             ret[station.station_id] = WeatherFlowDataREST(
